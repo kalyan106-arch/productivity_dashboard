@@ -1,0 +1,9 @@
+# Ignore virtual env
+venv/
+
+# Ignore Python cache
+__pycache__/
+
+# Ignore local DB and session files
+instance/
+flask_session/

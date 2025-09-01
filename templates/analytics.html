@@ -1,0 +1,160 @@
+{% extends "layout.html" %}
+
+{% block body %}
+
+<h2 class="mb-4">Analytics Dashboard</h2>
+
+<!-- 🔹 AI Performance Summary -->
+{% if ai_stats %}
+<div class="row text-center mb-4">
+  <div class="col-md-4">
+    <div class="card shadow-sm border-0">
+      <div class="card-body">
+        <h4 class="fw-bold text-primary">{{ ai_stats.avg_user_error }} mins</h4>
+        <p class="text-muted">Avg. User Error</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card shadow-sm border-0">
+      <div class="card-body">
+        <h4 class="fw-bold text-info">{{ ai_stats.avg_ai_error }} mins</h4>
+        <p class="text-muted">Avg. AI Error</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card shadow-sm border-0">
+      <div class="card-body">
+        <h4 class="fw-bold text-success">{{ ai_stats.improvement }}%</h4>
+        <p class="text-muted">AI Accuracy Improvement</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 🔹 User vs AI Comparison Chart -->
+<div class="row">
+  <div class="col-md-12">
+    <div class="card shadow-sm mb-4">
+      <div class="card-body">
+        <h5 class="card-title">User vs AI Estimation Error</h5>
+        <canvas id="aiComparisonChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- 🔹 Other Charts -->
+<div class="row">
+  <!-- Pie Chart: Task Status -->
+  <div class="col-md-6">
+    <div class="card shadow-sm mb-4">
+      <div class="card-body">
+        <h5 class="card-title">Task Status Distribution</h5>
+        <canvas id="statusChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bar Chart: Categories -->
+  <div class="col-md-6">
+    <div class="card shadow-sm mb-4">
+      <div class="card-body">
+        <h5 class="card-title">Tasks by Category</h5>
+        <canvas id="categoryChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <!-- Line Chart: Completed Tasks Over Time -->
+  <div class="col-md-12">
+    <div class="card shadow-sm mb-4">
+      <div class="card-body">
+        <h5 class="card-title">Completed Tasks Over Time</h5>
+        <canvas id="completedChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  // 🔹 Status Chart
+  const statusCtx = document.getElementById('statusChart').getContext('2d');
+  new Chart(statusCtx, {
+    type: 'pie',
+    data: {
+      labels: ['Pending', 'In Progress', 'Completed'],
+      datasets: [{
+        data: [{{ pending }}, {{ in_progress }}, {{ completed }}],
+        backgroundColor: ['#6c757d', '#0dcaf0', '#198754']
+      }]
+    }
+  });
+
+  // 🔹 Category Chart
+  const categoryCtx = document.getElementById('categoryChart').getContext('2d');
+  new Chart(categoryCtx, {
+    type: 'bar',
+    data: {
+      labels: [{% for cat in categories.keys() %}'{{ cat }}'{% if not loop.last %}, {% endif %}{% endfor %}],
+      datasets: [{
+        label: 'Tasks',
+        data: [{% for count in categories.values() %}{{ count }}{% if not loop.last %}, {% endif %}{% endfor %}],
+        backgroundColor: '#0d6efd'
+      }]
+    }
+  });
+
+  // 🔹 Completed Tasks Over Time
+  const completedCtx = document.getElementById('completedChart').getContext('2d');
+  new Chart(completedCtx, {
+    type: 'line',
+    data: {
+      labels: [{% for d in completed_labels %}'{{ d }}'{% if not loop.last %}, {% endif %}{% endfor %}],
+      datasets: [{
+        label: 'Tasks Completed',
+        data: [{% for c in completed_counts %}{{ c }}{% if not loop.last %}, {% endif %}{% endfor %}],
+        borderColor: '#198754',
+        backgroundColor: 'rgba(25,135,84,0.2)',
+        fill: true,
+        tension: 0.3
+      }]
+    },
+    options: {
+      responsive: true,
+      scales: {
+        y: { beginAtZero: true }
+      }
+    }
+  });
+
+  // 🔹 User vs AI Error Comparison
+  {% if ai_stats %}
+  const aiComparisonCtx = document.getElementById('aiComparisonChart').getContext('2d');
+  new Chart(aiComparisonCtx, {
+    type: 'bar',
+    data: {
+      labels: ['User', 'AI'],
+      datasets: [{
+        label: 'Avg Error (mins)',
+        data: [{{ ai_stats.avg_user_error }}, {{ ai_stats.avg_ai_error }}],
+        backgroundColor: ['#0dcaf0', '#198754']
+      }]
+    },
+    options: {
+      responsive: true,
+      scales: {
+        y: { beginAtZero: true }
+      }
+    }
+  });
+  {% endif %}
+</script>
+
+{% endblock %}

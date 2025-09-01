@@ -1,0 +1,93 @@
+{% extends "layout.html" %}
+
+{% block body %}
+
+    <h2>Your Tasks</h2>
+
+    <!-- Quick Stats -->
+     <div class="row text-center mb-4">
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <h4 class="fw-bold">{{ total }}</h4>
+                    <p class="text-muted">Total</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <h4 class="fw-bold text-secondary">{{ pending }}</h4>
+                    <p class="text-muted">Pending</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <h4 class="fw-bold text-info">{{ in_progress }}</h4>
+                    <p class="text-muted">In Progress</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <h4 class="fw-bold text-success">{{ completed }}</h4>
+                    <p class="text-muted">Completed</p>
+                </div>
+            </div>
+        </div>
+     </div>
+
+    {% if tasks %}
+        <table class="table align-middle table-hover">
+            <thead class="table-dark">
+                <tr>
+                    <th>Task</th>
+                    <th>Category</th>
+                    <th>Deadline</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for task in tasks %}
+                <tr>
+                    <td>{{ task['title'] }}</td>
+                    <td>
+                        <span class="badge bg-secondary">{{ task['category'] or "Uncategorized" }}</span>
+                    </td>
+                    <td>
+                        {% if task['status'] == 'completed' %}
+                        <span class="text-success fw-bold">✔️ {{ task['deadline'] or "-" }}</span>
+                        {% elif task['deadline'] and task['deadline'] < now %}
+                        <span class="text-danger fw-bold">⚠️ overdue ({{ task['deadline'] }})</span>
+                        {% elif task['deadline'] %}
+                        <span class="text-warning fw-bold">{{ task['deadline'] }}</span>
+                        {% else %}
+                        -
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="badge bg-{{ 'success' if task['status']=='completed' else 'secondary' }}">
+                        {{ task['status'] }}
+                    </span>
+                </td>
+                <td>
+                    <a href="/tasks/edit/{{ task['id'] }}" class="btn btn-sm btn-primary">Edit</a>
+                    <form action="/tasks/delete/{{ task['id'] }}" method="post" style="display:inline;">
+                        <button class="btn btn-sm btn-danger" onclick="return confirm('Are you sure?')">Delete</button>
+                    </form>
+                </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p class="text-muted">No tasks yet. 🎉</p>
+    {% endif %}
+
+    <a href="/tasks/add" class="btn btn-success mt-3">+ Add Task</a>
+
+{% endblock %}
