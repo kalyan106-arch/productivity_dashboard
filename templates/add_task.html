@@ -2,67 +2,69 @@
 
 {% block body %}
 
-    <div class="row justify-content-center">
-        <div class="col-md-6">
-            <h2 class="mb-3">Add New Task</h2>
-            <form method="post">
-                <!-- Task Title -->
-                 <div class="mb-3">
-                    <label class="form-label">Task Title</label>
-                    <input class="form-control" name="title" required autofocus>
-                 </div>
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <h2 class="mb-3">Add New Task</h2>
+    <form method="post">
+      <!-- Task Title -->
+      <div class="mb-3">
+        <label class="form-label">Task Title</label>
+        <input class="form-control" name="title" required autofocus>
+      </div>
 
-                 <!-- Catregory -->
-                  <div class="mb-3">
-                    <label class="form-label">Category</label>
-                    <input class="form-control" id="category" name="category" placeholder="e.g. Work, Study, Personal">
-                  </div>
+      <!-- Category -->
+      <div class="mb-3">
+        <label class="form-label">Category</label>
+        <input class="form-control" id="category" name="category" placeholder="e.g. Work, Study, Personal">
+      </div>
 
-                 <!-- Deadline -->
-                  <div class="mb-3">
-                    <label class="form-label">Deadline</label>
-                    <input type="date" class="form-control" name="deadline">
-                  </div>
+      <!-- Deadline -->
+      <div class="mb-3">
+        <label class="form-label">Deadline</label>
+        <input type="date" class="form-control" name="deadline">
+      </div>
 
-                  <!-- Estimated Time -->
-                   <div class="mb-3">
-                    <label class="form-label">Estimated Time (minutes)</label>
-                    <input type="number" class="form-control" id="estimated_time" name="estimated_time" min="1">
-                    <div id="ai-suggestion" class="alert alert-info mt-2" style="display:none;"></div>
-                   </div>
+      <!-- Estimated Time -->
+      <div class="mb-3">
+        <label class="form-label">Estimated Time (minutes)</label>
+        <input type="number" class="form-control" id="estimated_time" name="estimated_time" min="1">
+        <div id="ai-suggestion" class="alert alert-info mt-2" style="display:none;"></div>
+      </div>
 
-                   <!-- Submit -->
-                    <button class="btn btn-success w-100">Add Task</button>
-            </form>
-        </div>
-    </div>
+      <!-- Submit -->
+      <button class="btn btn-success w-100">Add Task</button>
+      <a href="/tasks" class="btn btn-secondary w-100 mt-2">Cancel</a>
+    </form>
+  </div>
+</div>
 
-    <!-- JS for real-time AI prediction -->
-     <script>
-        document.getElementById("estimated_time").addEventListener("input", async function() {
-            const estimated_time = this.value;
-            const category = document.getElementById("category").value;
-            
-            if (!estimated_time) {
-                document.getElementById("ai-suggestion").style.display = "none";
-                return;
-            }
+<!-- JS for real-time AI prediction -->
+<script>
+  document.getElementById("estimated_time").addEventListener("input", async function() {
+    const estimated_time = this.value;
+    const category = document.getElementById("category").value;
 
-            const response = await fetch("/predict", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" }, body: JSON.stringify({ estimated_time: estimated_time, category: category })
-            });
+    if (!estimated_time) {
+      document.getElementById("ai-suggestion").style.display = "none";
+      return;
+    }
 
-            const data = await response.json();
-            const suggestionBox = document.getElementById("ai-suggestion");
+    const response = await fetch("/predict", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ estimated_time: estimated_time, category: category })
+    });
 
-            if (data.prediction) {
-                suggestionBox.style.display = "block";
-                suggestionBox.innerHTML = `💡AI Suggestion: <b>${data.prediction} mins</b>`;
-            } else {
-                suggestionBox.style.display = "none";
-            }
-        });
-     </script>
+    const data = await response.json();
+    const suggestionBox = document.getElementById("ai-suggestion");
+
+    if (data.prediction) {
+      suggestionBox.style.display = "block";
+      suggestionBox.innerHTML = `💡 AI Suggestion: <b>${data.prediction} mins</b>`;
+    } else {
+      suggestionBox.style.display = "none";
+    }
+  });
+</script>
 
 {% endblock %}

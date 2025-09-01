@@ -32,24 +32,39 @@ def index():
 @app.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
-        username = request.form["username"]
+        username = request.form["username"].strip()
         password = request.form["password"]
+        confirm_password = request.form["confirm_password"]
 
-        if not username or not password:
-            flash("Missing username or password", "danger")
-            return redirect('/register')
-        
+        # Check for missing fields
+        if not username or not password or not confirm_password:
+            flash("All fields are required!", "danger")
+            return redirect("/register")
+
+        # Check password match
+        if password != confirm_password:
+            flash("Passwords do not match!", "danger")
+            return redirect("/register")
+
+        # Hash the password
         hash_pw = generate_password_hash(password)
 
         conn = get_db_connection()
         try:
-            conn.execute("INSERT INTO users (username, hash) VALUES (?, ?)", (username, hash_pw))
+            conn.execute(
+                "INSERT INTO users (username, hash) VALUES (?, ?)",
+                (username, hash_pw)
+            )
             conn.commit()
         except:
-             conn.close()
-             flash("Username already exists!", "danger")
-             return redirect("/register")
-        
+            conn.close()
+            flash("Username already exists!", "danger")
+            return redirect("/register")
+
+        conn.close()
+        flash("Account created successfully! Please login.", "success")
+        return redirect("/login")
+
     return render_template("register.html")
 
 # Login route
@@ -96,29 +111,27 @@ def tasks():
     tasks = conn.execute("SELECT * FROM tasks WHERE user_id = ?", (session["user_id"],)).fetchall()
     conn.close()
 
-    # Convert deadlines to date objects
-    task_list = []
+    # ✅ Convert deadlines to datetime.date
+    tasks = [dict(t) for t in tasks]  # convert Row objects to dicts
     for t in tasks:
-        t = dict(t)
         if t["deadline"]:
             t["deadline"] = datetime.strptime(t["deadline"], "%Y-%m-%d").date()
-        task_list.append(t)
-    tasks = task_list
 
     total = len(tasks)
     pending = len([t for t in tasks if t['status'] == "pending"])
     in_progress = len([t for t in tasks if t['status'] == "in-progress"])
     completed = len([t for t in tasks if t['status'] == "completed"])
 
-    return render_template("tasks.html", 
-                           tasks=tasks, 
-                           username=user["username"], 
-                           now=datetime.now().date(),
-                           total=total,
-                           pending=pending,
-                           in_progress=in_progress,
-                           completed=completed
-                           )
+    return render_template(
+        "tasks.html", 
+        tasks=tasks, 
+        username=user["username"], 
+        now=datetime.now().date(),
+        total=total,
+        pending=pending,
+        in_progress=in_progress,
+        completed=completed
+    )
 
 # add task route
 @app.route("/tasks/add", methods=["GET", "POST"])
@@ -285,6 +298,17 @@ def predict():
         return jsonify({"prediction": ai_prediction})
     else:
         return jsonify({"prediction": None})
+
+@app.before_request
+def load_logged_in_user():
+    if "user_id" in session:
+        conn = get_db_connection()
+        user = conn.execute("SELECT username FROM users WHERE id = ?", (session["user_id"],)).fetchone()
+        conn.close()
+        g.username = user["username"] if user else None
+    else:
+        g.username = None
+
 
 if __name__ == "__main__":
     seed_database()

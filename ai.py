@@ -1,97 +1,93 @@
 import sqlite3
 import pandas as pd
 from sklearn.linear_model import LinearRegression
-import numpy as np
 
-DB_PATH = "instance/app.db"
+model = None  # global model variable
 
-def get_training_data():
-    """Fetch completed tasks with estimated and actual times from the DB."""
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    tasks = conn.execute("SELECT estimated_time, actual_time, category FROM tasks WHERE status = 'completed' AND estimated_time IS NOT NULL AND actual_time IS NOT NULL").fetchall()
-    conn.close()
-
-    if not tasks:
-        return None
-    
-    df = pd.DataFrame(tasks, columns=["estimated_time", "actual_time", "category"])
-    return df
 
 def train_model():
-    """Train a regression model on past tasks.""" 
-    df = get_training_data()
-    if df is None or df.empty:
-        return None
-    
-    # Features: estimated_time + category (encoded)
-    df = df.dropna()
-    df = df[df["actual_time"] > 0]
+    """
+    Train the AI model using completed tasks from the database.
+    Requires at least 5 completed tasks with actual_time.
+    """
+    global model
+    try:
+        conn = sqlite3.connect("instance/app.db")
+        df = pd.read_sql_query(
+            "SELECT estimated_time, actual_time FROM tasks WHERE actual_time IS NOT NULL",
+            conn,
+        )
+        conn.close()
 
-    # One-hot encode category
-    df = pd.get_dummies(df, columns=["category"], drop_first=True)
+        if len(df) >= 5:  # ✅ require at least 5 completed tasks
+            X = df[["estimated_time"]]
+            y = df["actual_time"]
+            model = LinearRegression().fit(X, y)
+            print("✅ AI model trained successfully with", len(df), "tasks.")
+        else:
+            model = None
+            print("⚠️ Not enough data to train AI model (need at least 5 tasks).")
 
-    x = df.drop(columns=["actual_time"])
-    y = df["actual_time"]
+    except Exception as e:
+        model = None
+        print("⚠️ AI training failed:", e)
 
-    model = LinearRegression()
-    model.fit(x,y)
 
-    return model, x.columns
+def predict_actual_time(estimated_time, category=None):
+    """
+    Predict actual time based on estimated_time (and category in future).
+    Falls back to a simple +10% rule if model is not trained.
+    """
+    if model:
+        try:
+            prediction = model.predict([[estimated_time]])[0]
+            return max(1, round(prediction))  # no negative or 0 times
+        except Exception as e:
+            print("⚠️ Prediction failed:", e)
+            return int(estimated_time * 1.1)
+    else:
+        # Fallback: estimated time + 10%
+        return int(estimated_time * 1.1)
 
-def predict_actual_time(estimated_time, category):
-
-    """Predict actual time for a new task given estimated time + category."""
-    model_data = train_model()
-    if model_data is None:
-        return None # Not enough data yet
-    
-    model, feature_columns = model_data
-
-    # Build input vector
-    input_data = {"estimated_time": [estimated_time]}
-    for col in feature_columns:
-        if col.startswith("category_"):
-            input_data[col] = [1 if col == f"category_{category}" else 0]
-
-    X_new = pd.DataFrame(input_data)
-    # Add missing columns if category not seen before
-    for col in feature_columns:
-        if col not in X_new.columns:
-            X_new[col] = 0
-
-    prediction = model.predict(X_new)[0]
-    return round(prediction, 2)
 
 def evaluate_ai_performance():
-    """Compate user estimates vs AI predictions vs actual times."""
-    df = get_training_data()
-    if df is None or df.empty:
+    """
+    Compare AI predictions vs user estimates using completed tasks.
+    Returns average user error, AI error, and % improvement.
+    """
+    try:
+        conn = sqlite3.connect("instance/app.db")
+        df = pd.read_sql_query(
+            "SELECT estimated_time, actual_time FROM tasks WHERE actual_time IS NOT NULL",
+            conn,
+        )
+        conn.close()
+
+        if len(df) < 5:
+            return None  # not enough data for meaningful stats
+
+        # User error = difference between estimated and actual
+        user_error = abs(df["actual_time"] - df["estimated_time"]).mean()
+
+        # AI error = difference between actual and AI prediction
+        if model:
+            ai_preds = model.predict(df[["estimated_time"]])
+            ai_error = abs(df["actual_time"] - ai_preds).mean()
+        else:
+            ai_error = abs(df["actual_time"] - (df["estimated_time"] * 1.1)).mean()
+
+        improvement = max(0, round((user_error - ai_error) / user_error * 100, 2))
+
+        return {
+            "avg_user_error": round(user_error, 2),
+            "avg_ai_error": round(ai_error, 2),
+            "improvement": improvement,
+        }
+
+    except Exception as e:
+        print("⚠️ AI evaluation failed:", e)
         return None
-    
-    # One-hot encode categories
-    df_encoded = pd.get_dummies(df, columns=["category"], drop_first=True)
 
-    x = df_encoded.drop(columns=["actual_time"])
-    y = df_encoded["actual_time"]
 
-    model = LinearRegression()
-    model.fit(x,y)
-
-    # Predictions
-    df["ai_prediction"] = model.predict(x)
-
-    # Errors
-    df["user_error"] = abs(df["estimated_time"] - df["actual_time"])
-    df["ai_error"] = abs(df["ai_prediction"] - df["actual_time"])
-
-    avg_user_error = df["user_error"].mean()
-    avg_ai_error = df["ai_error"].mean()
-
-    improvement = round(((avg_user_error - avg_ai_error)/ avg_user_error) * 100, 2) if avg_user_error > 0 else 0
-
-    return {
-        "avg_user_error": round(avg_user_error, 2),
-        "avg_ai_error": round(avg_ai_error, 2),
-        "improvement": improvement
-    }
+# ✅ Train once when app starts
+train_model()

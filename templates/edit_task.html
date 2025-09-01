@@ -6,82 +6,94 @@
   <div class="col-md-6">
     <h2 class="mb-3">Edit Task</h2>
     <form method="post">
+      <!-- Task Title -->
       <div class="mb-3">
         <label class="form-label">Task Title</label>
         <input class="form-control" name="title" value="{{ task['title'] }}" required autofocus>
       </div>
 
+      <!-- Category -->
       <div class="mb-3">
         <label class="form-label">Category</label>
         <input class="form-control" id="category" name="category" value="{{ task['category'] }}">
       </div>
 
+      <!-- Deadline -->
       <div class="mb-3">
         <label class="form-label">Deadline</label>
         <input type="date" class="form-control" name="deadline" value="{{ task['deadline'] }}">
       </div>
 
+      <!-- Estimated Time -->
       <div class="mb-3">
         <label class="form-label">Estimated Time (minutes)</label>
         <input type="number" class="form-control" id="estimated_time" name="estimated_time" value="{{ task['estimated_time'] }}" min="1">
         <div id="ai-suggestion" class="alert alert-info mt-2" style="display:none;"></div>
       </div>
 
+      <!-- Status -->
       <div class="mb-3">
         <label class="form-label">Status</label>
-        <select class="form-select" name="status" id="statusSelect" onchange="toggleActualTime()">
+        <select class="form-select" name="status" id="statusSelect">
           <option value="pending" {% if task['status']=='pending' %}selected{% endif %}>Pending</option>
           <option value="in-progress" {% if task['status']=='in-progress' %}selected{% endif %}>In Progress</option>
           <option value="completed" {% if task['status']=='completed' %}selected{% endif %}>Completed</option>
         </select>
       </div>
 
-      <!-- Actual Time (only if completed) -->
+      <!-- Actual Time -->
       <div class="mb-3" id="actualTimeField" style="display:none;">
         <label class="form-label">Actual Time (minutes)</label>
         <input type="number" class="form-control" name="actual_time" value="{{ task['actual_time'] }}">
       </div>
 
+      <!-- Buttons -->
       <button class="btn btn-success w-100">Update Task</button>
+      <a href="/tasks" class="btn btn-secondary w-100 mt-2">Cancel</a>
     </form>
   </div>
 </div>
 
+<!-- JavaScript -->
 <script>
-function toggleActualTime() {
-  const status = document.getElementById("statusSelect").value;
-  const actualTimeField = document.getElementById("actualTimeField");
-  actualTimeField.style.display = (status === "completed") ? "block" : "none";
-}
-// Run once on page load
-toggleActualTime();
-
-// Real-time AI suggestion
-document.getElementById("estimated_time").addEventListener("input", async function() {
-  const estimated_time = this.value;
-  const category = document.getElementById("category").value;
-
-  if (!estimated_time) {
-    document.getElementById("ai-suggestion").style.display = "none";
-    return;
+  function toggleActualTime() {
+    const status = document.getElementById("statusSelect").value;
+    const actualTimeField = document.getElementById("actualTimeField");
+    actualTimeField.style.display = (status === "completed") ? "block" : "none";
   }
 
-  const response = await fetch("/predict", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ estimated_time: estimated_time, category: category })
-  });
+  window.onload = function() {
+    toggleActualTime();  // ✅ Run once on page load
+    document.getElementById("statusSelect").addEventListener("change", toggleActualTime);
 
-  const data = await response.json();
-  const suggestionBox = document.getElementById("ai-suggestion");
+    // ✅ AI Suggestion in real-time
+    document.getElementById("estimated_time").addEventListener("input", async function() {
+      const estimated_time = this.value;
+      const category = document.getElementById("category").value;
 
-  if (data.prediction) {
-    suggestionBox.style.display = "block";
-    suggestionBox.innerHTML = `💡 AI Suggestion: <b>${data.prediction} mins</b>`;
-  } else {
-    suggestionBox.style.display = "none";
-  }
-});
+      if (!estimated_time) {
+        document.getElementById("ai-suggestion").style.display = "none";
+        return;
+      }
+
+      const response = await fetch("/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ estimated_time: estimated_time, category: category })
+      });
+
+      const data = await response.json();
+      const suggestionBox = document.getElementById("ai-suggestion");
+
+      if (data.prediction) {
+        suggestionBox.style.display = "block";
+        suggestionBox.innerHTML = `💡 AI Suggestion: <b>${data.prediction} mins</b>`;
+      } else {
+        suggestionBox.style.display = "none";
+      }
+    });
+  };
 </script>
 
 {% endblock %}
+
